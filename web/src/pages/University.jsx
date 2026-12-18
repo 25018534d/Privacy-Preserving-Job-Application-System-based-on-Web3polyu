@@ -1,0 +1,280 @@
+import { useState } from 'react'
+import { BrowserProvider, Contract } from 'ethers'
+
+const API = 'http://127.0.0.1:5000/api'
+const CONTRACT = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
+const ISSUER_DID = 'did:polyu:computing-issuer'
+const ANVIL = {
+  chainId: '0x7a69',
+  chainName: 'Anvil',
+  rpcUrls: ['http://127.0.0.1:8545'],
+  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+}
+const ABI = [
+  {
+    type: 'function',
+    name: 'getDID',
+    stateMutability: 'view',
+    inputs: [{ name: 'did', type: 'string' }],
+    outputs: [{
+      name: '',
+      type: 'tuple',
+      components: [
+        { name: 'did', type: 'string' },
+        { name: 'pk', type: 'address' },
+        { name: 'methodType', type: 'string' },
+        { name: 'context', type: 'string[]' },
+      ],
+    }],
+  },
+  {
+    type: 'function',
+    name: 'registerDID',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'did', type: 'string' }],
+    outputs: [],
+  },
+]
+
+function readModule(mod) {
+  if (mod && (mod.sign || mod.Bls12381G2KeyPair || mod.BbsBlsSignature2020)) return mod
+  return mod && mod.default ? mod.default : mod
+}
+
+export default function University() {
+  const [username, setUsername] = useState('polyu-issuer')
+  const [password, setPassword] = useState('')
+  const [user, setUser] = useState(null)
+  const [account, setAccount] = useState('')
+  const [didInfo, setDidInfo] = useState(null)
+  const [templates, setTemplates] = useState([])
+  const [applications, setApplications] = useState([])
+  const [issuingId, setIssuingId] = useState(null)
+  const [message, setMessage] = useState('')
+
+  async function login(event) {
+    event.preventDefault()
+    setMessage('')
+    try {
+      const response = await fetch(`${API}/users/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+      const data = await response.json()
+      if (data.code !== 'success') {
+        setMessage(data.message || 'Login failed')
+        return
+      }
+      if (Number(data.role_id) !== 1) {
+        setMessage('This page is the university account. Role must be Issuer.')
+        return
+      }
+      setUser(data)
+    } catch {
+      setMessage('Cannot reach the API. Leave the Flask window running.')
+    }
+  }
+
+  async function useAnvil() {
+    try {
+      await window.ethereum.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: ANVIL.chainId }],
+      })
+    } catch (error) {
+      if (error.code !== 4902) throw error
+      await window.ethereum.request({
+        method: 'wallet_addEthereumChain',
+        params: [ANVIL],
+      })
+    }
+  }
+
+  async function readDid(provider) {
+    const contract = new Contract(CONTRACT, ABI, provider)
+    try {
+      const doc = await contract.getDID(ISSUER_DID)
+      setDidInfo({ did: doc.did, address: doc.pk })
+      setMessage('This DID is already on the local chain.')
+    } catch {
+      setDidInfo(null)
+      setMessage('This DID is not on the chain yet. Press Register DID.')
+    }
+  }
+
+  async function connectWallet() {
+    setMessage('')
+    if (!window.ethereum) {
+      setMessage('Open this page in the browser where MetaMask is installed.')
+      return
+    }
+    try {
+      await useAnvil()
+      const provider = new BrowserProvider(window.ethereum)
+      const signer = await provider.getSigner()
+      setAccount(await signer.getAddress())
+      await readDid(provider)
+    } catch (error) {
+      setMessage(error.shortMessage || error.message || 'Wallet connection failed')
+    }
+  }
+
+  async function registerDid() {
+    setMessage('')
+    try {
+      const provider = new BrowserProvider(window.ethereum)
+      const signer = await provider.getSigner()
+      const contract = new Contract(CONTRACT, ABI, signer)
+      const tx = await contract.registerDID(ISSUER_DID)
+      setMessage('Waiting for the local chain...')
+      await tx.wait()
+      await readDid(provider)
+    } catch (error) {
+      setMessage(error.shortMessage || error.message || 'Register DID failed')
+    }
+  }
+
+  async function loadTemplates() {
+    setMessage('')
+    try {
+      const response = await fetch(`${API}/templates/searchbyissuerid/${encodeURIComponent(ISSUER_DID)}`)
+      const data = await response.json()
+      const rows = data.templates || []
+      setTemplates(rows.map((row) => ({ id: row.id, name: row.name })))
+      if (rows.length === 0) setMessage('No template is saved for this DID yet.')
+    } catch {
+      setMessage('Cannot reach the API. Leave the Flask window running.')
+    }
+  }
+
+  async function loadApplications() {
+    const response = await fetch(`${API}/applications/issuer/${encodeURIComponent(ISSUER_DID)}`)
+    const data = await response.json()
+    const rows = (data.applications || []).map((row) => ({
+      ...row,
+      application_json: typeof row.application_json === 'string'
+        ? JSON.parse(row.application_json)
+        : row.application_json,
+    }))
+    setApplications(rows)
+    return rows
+  }
+
+  async function checkApplications() {
+    setMessage('')
+    try {
+      const rows = await loadApplications()
+      if (rows.length === 0) setMessage('No applications for this university yet.')
+    } catch {
+      setMessage('Cannot reach the API. Leave the Flask window running.')
+    }
+  }
+
+  async function issue(application) {
+    setIssuingId(application.id)
+    setMessage('Signing the credential. This can take a few seconds.')
+    try {
+      const templateResponse = await fetch(`${API}/templates/${application.template_id}`)
+      const templateData = await templateResponse.json()
+      let template = templateData.template && templateData.template.template_json
+      if (typeof template === 'string') template = JSON.parse(template)
+      const signatures = readModule(await import('jsonld-signatures'))
+      const keyModule = readModule(await import('@mattrglobal/bls12381-key-pair'))
+      const proofModule = readModule(await import('@mattrglobal/jsonld-signatures-bbs'))
+      const documentLoader = signatures.extendContextLoader((url) => {
+        const context = template.documents[url]
+        if (context) return { contextUrl: null, document: context, documentUrl: url }
+        throw new Error(`Attempted to remote load context: '${url}', please cache instead`)
+      })
+      const keyPair = await new keyModule.Bls12381G2KeyPair(template.documents[template.publicKeyId])
+      const signedDocument = await signatures.sign(application.application_json, {
+        suite: new proofModule.BbsBlsSignature2020({ key: keyPair }),
+        purpose: new signatures.purposes.AssertionProofPurpose(),
+        documentLoader,
+      })
+      const saveResponse = await fetch(`${API}/credentials/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          holder_id: application.holder_id,
+          template_id: application.template_id,
+          credential_json: signedDocument,
+          issuer_id: ISSUER_DID,
+        }),
+      })
+      const saved = await saveResponse.json()
+      if (saved.code !== 'success') {
+        setMessage(saved.message || 'The credential was not saved.')
+        return
+      }
+      const statusResponse = await fetch(`${API}/applications/update_status/completed/${application.id}`, {
+        method: 'PUT',
+      })
+      const statusData = await statusResponse.json()
+      if (statusData.code !== 'success') {
+        setMessage('The credential was saved, but the application status was not updated.')
+        return
+      }
+      await loadApplications()
+      setMessage(`Application ${application.id} issued. Status: completed.`)
+    } catch (error) {
+      setMessage(error.message || 'Issue failed')
+    } finally {
+      setIssuingId(null)
+    }
+  }
+
+  return (
+    <main style={{ fontFamily: 'sans-serif', maxWidth: 720, margin: '40px auto' }}>
+      <h1>PolyU issuer</h1>
+      <p><a href="/student">Student page</a></p>
+      {user ? (
+        <section>
+          <p>Signed in as <strong>{user.name}</strong></p>
+          <h2>DID</h2>
+          <p>{ISSUER_DID}</p>
+          <p>
+            <button type="button" onClick={connectWallet}>Connect wallet</button>
+            {' '}
+            <button type="button" onClick={registerDid} disabled={!account || didInfo}>Register DID</button>
+          </p>
+          {account ? <p>Connected account: {account}</p> : null}
+          {didInfo ? <p>Registered by: {didInfo.address}</p> : null}
+          <h2>Template</h2>
+          <p><button type="button" onClick={loadTemplates}>Check saved template</button></p>
+          {templates.map((row) => <p key={row.id}>Template {row.id}: {row.name}</p>)}
+          <h2>Applications</h2>
+          <p><button type="button" onClick={checkApplications}>Check applications</button></p>
+          {applications.map((row) => (
+            <p key={row.id}>
+              Application {row.id}: {row.status} for {row.holder_id}
+              {row.status === 'waited' ? (
+                <>
+                  {' '}
+                  <button type="button" onClick={() => issue(row)} disabled={issuingId === row.id}>Issue</button>
+                </>
+              ) : null}
+            </p>
+          ))}
+          {message ? <p>{message}</p> : null}
+        </section>
+      ) : (
+        <form onSubmit={login}>
+          <p>
+            <label>Account<br />
+              <input value={username} onChange={(event) => setUsername(event.target.value)} />
+            </label>
+          </p>
+          <p>
+            <label>Password<br />
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            </label>
+          </p>
+          <button type="submit">Log in</button>
+          {message ? <p>{message}</p> : null}
+        </form>
+      )}
+    </main>
+  )
+}
