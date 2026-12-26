@@ -351,14 +351,22 @@ export default function Student() {
             {' '}
             <button type="button" onClick={createPresentation} disabled={!credential}>Create presentation</button>
           </p>
-          {credential ? <p>Using credential {credential.id}</p> : null}
-          {presented ? (
+          {credential ? (
             <div>
-              <p>In the downloaded file:</p>
-              {REVEALED.map((key) => <p key={key}>{key}: {String(presented[key] ?? '')}</p>)}
-              {WITHHELD.map((key) => <p key={key}>{key}: absent</p>)}
+              <h3>Full credential held by the student</h3>
+              <p>Using credential {credential.id}</p>
+              {['id', 'programme_name', 'institution_name', 'study_year', 'holder_name', 'student_number', 'course_average_score'].map((key) => (
+                <p key={key}>{key}: {String(credential.credential_json.credentialSubject[key] ?? '')}</p>
+              ))}
             </div>
           ) : null}
+        {presented ? (
+          <div>
+            <h3>Presentation given to the employer</h3>
+            {REVEALED.map((key) => <p key={key}>{key}: {String(presented[key] ?? '')}</p>)}
+            {WITHHELD.map((key) => <p key={key}>{key}: absent</p>)}
+          </div>
+        ) : null}
           {message ? <p>{message}</p> : null}
         </section>
       ) : (

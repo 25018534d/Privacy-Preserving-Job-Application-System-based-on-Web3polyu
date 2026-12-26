@@ -155,11 +155,16 @@ export default function Employer() {
         if (context) return { contextUrl: null, document: context, documentUrl: url }
         throw new Error(`Attempted to remote load context: '${url}', please cache instead`)
       })
-      const verified = await signatures.verify(proof, {
-        suite: new proofModule.BbsBlsSignatureProof2020(),
-        purpose: new signatures.purposes.AssertionProofPurpose(),
-        documentLoader,
-      })
+      let verified
+      try {
+        verified = await signatures.verify(proof, {
+          suite: new proofModule.BbsBlsSignatureProof2020(),
+          purpose: new signatures.purposes.AssertionProofPurpose(),
+          documentLoader,
+        })
+      } catch {
+        verified = { verified: false }
+      }
       const subject = proof.credentialSubject || {}
       const hiddenPresent = WITHHELD.filter((key) => subject[key] !== undefined)
       const year = Number(subject.study_year)
@@ -185,6 +190,7 @@ export default function Employer() {
           <p>Signed in as <strong>{user.name}</strong></p>
           <h2>Summer internship, Computing</h2>
           <p>The posting needs the institution, the programme, and study year 2 or above.</p>
+          <p>To test a changed file, edit one revealed value, save the file, and press Check again. The proof should then be not valid.</p>
           <p>It does not need the student name, student number, or course average.</p>
           <p>
             <input type="file" accept="application/json,.json" onChange={(event) => readFile(event.target.files[0])} />
