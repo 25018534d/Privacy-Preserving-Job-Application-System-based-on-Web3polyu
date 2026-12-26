@@ -34,6 +34,43 @@ const ABI = [
     inputs: [{ name: 'did', type: 'string' }],
     outputs: [],
   },
+  {
+    type: 'function',
+    name: 'getIssuer',
+    stateMutability: 'view',
+    inputs: [{ name: 'did', type: 'string' }],
+    outputs: [{
+      name: '',
+      type: 'tuple',
+      components: [
+        { name: 'exist', type: 'bool' },
+        { name: 'methodType', type: 'string' },
+        { name: 'pk', type: 'string' },
+        { name: 'revocationList', type: 'string[]' },
+      ],
+    }],
+  },
+  {
+    type: 'function',
+    name: 'registerIssuer',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'did', type: 'string' },
+      { name: '_methodType', type: 'string' },
+      { name: 'pk', type: 'string' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'revoke',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'did', type: 'string' },
+      { name: 'cred_id', type: 'string' },
+    ],
+    outputs: [],
+  },
 ]
 
 function readModule(mod) {
@@ -91,6 +128,13 @@ export default function University() {
     }
   }
 
+  async function signerContract() {
+    await useAnvil()
+    const provider = new BrowserProvider(window.ethereum)
+    const signer = await provider.getSigner()
+    return new Contract(CONTRACT, ABI, signer)
+  }
+
   async function readDid(provider) {
     const contract = new Contract(CONTRACT, ABI, provider)
     try {
@@ -123,15 +167,36 @@ export default function University() {
   async function registerDid() {
     setMessage('')
     try {
-      const provider = new BrowserProvider(window.ethereum)
-      const signer = await provider.getSigner()
-      const contract = new Contract(CONTRACT, ABI, signer)
+      const contract = await signerContract()
       const tx = await contract.registerDID(ISSUER_DID)
       setMessage('Waiting for the local chain...')
       await tx.wait()
+      const provider = new BrowserProvider(window.ethereum)
       await readDid(provider)
     } catch (error) {
       setMessage(error.shortMessage || error.message || 'Register DID failed')
+    }
+  }
+
+  async function openRevocationList() {
+    setMessage('')
+    try {
+      const contract = await signerContract()
+      try {
+        const issuer = await contract.getIssuer(ISSUER_DID)
+        if (issuer.exist) {
+          setMessage('The revocation list is already open.')
+          return
+        }
+      } catch {
+        // The issuer has no revocation list yet.
+      }
+      const tx = await contract.registerIssuer(ISSUER_DID, 'JSON-LD-BBSPLUS', 'null')
+      setMessage('Waiting for the local chain...')
+      await tx.wait()
+      setMessage('The revocation list is open.')
+    } catch (error) {
+      setMessage(error.shortMessage || error.message || 'Could not open the revocation list.')
     }
   }
 
@@ -208,9 +273,7 @@ export default function University() {
         setMessage(saved.message || 'The credential was not saved.')
         return
       }
-      const statusResponse = await fetch(`${API}/applications/update_status/completed/${application.id}`, {
-        method: 'PUT',
-      })
+      const statusResponse = await fetch(`${API}/applications/update_status/completed/${application.id}`, { method: 'PUT' })
       const statusData = await statusResponse.json()
       if (statusData.code !== 'success') {
         setMessage('The credential was saved, but the application status was not updated.')
@@ -225,10 +288,51 @@ export default function University() {
     }
   }
 
+  async function reject(application) {
+    setMessage('')
+    try {
+      const response = await fetch(`${API}/applications/update_status/rejected/${application.id}`, { method: 'PUT' })
+      const data = await response.json()
+      if (data.code !== 'success') {
+        setMessage(data.message || 'The application was not rejected.')
+        return
+      }
+      await loadApplications()
+      setMessage(`Application ${application.id} rejected.`)
+    } catch {
+      setMessage('Cannot reach the API. Leave the Flask window running.')
+    }
+  }
+
+  async function revokeApplication(application) {
+    setMessage('')
+    const credentialId = application.application_json && application.application_json.id
+    if (!credentialId) {
+      setMessage('This application has no credential id to revoke.')
+      return
+    }
+    try {
+      const contract = await signerContract()
+      const tx = await contract.revoke(ISSUER_DID, credentialId)
+      setMessage('Waiting for the local chain...')
+      await tx.wait()
+      const response = await fetch(`${API}/applications/update_status/revoked/${application.id}`, { method: 'PUT' })
+      const data = await response.json()
+      if (data.code !== 'success') {
+        setMessage('The credential was revoked on the chain, but the application status was not updated.')
+        return
+      }
+      await loadApplications()
+      setMessage(`Application ${application.id} revoked.`)
+    } catch (error) {
+      setMessage(error.shortMessage || error.message || 'Revoke failed. Open the revocation list first.')
+    }
+  }
+
   return (
     <main style={{ fontFamily: 'sans-serif', maxWidth: 720, margin: '40px auto' }}>
       <h1>PolyU issuer</h1>
-      <p><a href="/student">Student page</a></p>
+      <p><a href="/student">Student page</a> · <a href="/employer">Employer page</a></p>
       {user ? (
         <section>
           <p>Signed in as <strong>{user.name}</strong></p>
@@ -238,6 +342,8 @@ export default function University() {
             <button type="button" onClick={connectWallet}>Connect wallet</button>
             {' '}
             <button type="button" onClick={registerDid} disabled={!account || didInfo}>Register DID</button>
+            {' '}
+            <button type="button" onClick={openRevocationList} disabled={!account}>Open revocation list</button>
           </p>
           {account ? <p>Connected account: {account}</p> : null}
           {didInfo ? <p>Registered by: {didInfo.address}</p> : null}
@@ -253,6 +359,14 @@ export default function University() {
                 <>
                   {' '}
                   <button type="button" onClick={() => issue(row)} disabled={issuingId === row.id}>Issue</button>
+                  {' '}
+                  <button type="button" onClick={() => reject(row)}>Reject</button>
+                </>
+              ) : null}
+              {row.status === 'completed' ? (
+                <>
+                  {' '}
+                  <button type="button" onClick={() => revokeApplication(row)}>Revoke</button>
                 </>
               ) : null}
             </p>
