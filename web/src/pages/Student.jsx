@@ -322,51 +322,63 @@ export default function Student() {
     <PageShell title="Student holder">
       {user ? (
         <section>
-          <p>Signed in as <strong>{user.name}</strong></p>
-          <h2>DID</h2>
-          <p>{HOLDER_DID}</p>
-          <p>
-            <button type="button" onClick={connectWallet}>Connect wallet</button>
-            {' '}
-            <button type="button" onClick={registerDid} disabled={!account || didInfo}>Register DID</button>
-          </p>
-          {account ? <p>Connected account: {account}</p> : null}
-          {didInfo ? <p>Registered by: {didInfo.address}</p> : null}
-          <h2>Internship application</h2>
-          <form onSubmit={sendApplication}>
-            <p><label>Programme<br /><input value={attributes.programme_name} onChange={(event) => updateAttribute('programme_name', event.target.value)} /></label></p>
-            <p><label>Institution<br /><input value={attributes.institution_name} onChange={(event) => updateAttribute('institution_name', event.target.value)} /></label></p>
-            <p><label>Study year<br /><input value={attributes.study_year} onChange={(event) => updateAttribute('study_year', event.target.value)} /></label></p>
-            <p><label>Name<br /><input value={attributes.holder_name} onChange={(event) => updateAttribute('holder_name', event.target.value)} /></label></p>
-            <p><label>Student number<br /><input value={attributes.student_number} onChange={(event) => updateAttribute('student_number', event.target.value)} /></label></p>
-            <p><label>Course average<br /><input value={attributes.course_average_score} onChange={(event) => updateAttribute('course_average_score', event.target.value)} /></label></p>
-            <button type="submit">Send application</button>
-          </form>
-          <h2>Presentation</h2>
-          <p>Shown to the employer: student DID, programme, institution, study year.</p>
-          <p>Kept private: name, student number, course average.</p>
-          <p>
-            <button type="button" onClick={loadCredential}>Load credential</button>
-            {' '}
-            <button type="button" onClick={createPresentation} disabled={!credential}>Create presentation</button>
-          </p>
-          {credential ? (
-            <div>
-              <h3>Full credential held by the student</h3>
-              <p>Using credential {credential.id}</p>
-              {['id', 'programme_name', 'institution_name', 'study_year', 'holder_name', 'student_number', 'course_average_score'].map((key) => (
-                <p key={key}>{key}: {String(credential.credential_json.credentialSubject[key] ?? '')}</p>
-              ))}
+          <p className="signed-in">Signed in as <strong>{user.name}</strong></p>
+          <div className="panel">
+            <h2>DID</h2>
+            <p className="did-value">{HOLDER_DID}</p>
+            <div className="actions">
+              <button type="button" onClick={connectWallet}>Connect wallet</button>
+              <button type="button" onClick={registerDid} disabled={!account || didInfo}>Register DID</button>
             </div>
-          ) : null}
-        {presented ? (
-          <div>
-            <h3>Presentation given to the employer</h3>
-            {REVEALED.map((key) => <p key={key}>{key}: {String(presented[key] ?? '')}</p>)}
-            {WITHHELD.map((key) => <p key={key}>{key}: absent</p>)}
+            {account ? <p className="account-line">Connected account: {account}</p> : null}
+            {didInfo ? <p className="account-line">Registered by: {didInfo.address}</p> : null}
           </div>
-        ) : null}
-          {message ? <p>{message}</p> : null}
+          <div className="panel">
+            <h2>Internship application</h2>
+            <form onSubmit={sendApplication}>
+              <div className="form-grid">
+                <p className="field"><label>Programme<input value={attributes.programme_name} onChange={(event) => updateAttribute('programme_name', event.target.value)} /></label></p>
+                <p className="field"><label>Institution<input value={attributes.institution_name} onChange={(event) => updateAttribute('institution_name', event.target.value)} /></label></p>
+                <p className="field"><label>Study year<input value={attributes.study_year} onChange={(event) => updateAttribute('study_year', event.target.value)} /></label></p>
+                <p className="field"><label>Name<input value={attributes.holder_name} onChange={(event) => updateAttribute('holder_name', event.target.value)} /></label></p>
+                <p className="field"><label>Student number<input value={attributes.student_number} onChange={(event) => updateAttribute('student_number', event.target.value)} /></label></p>
+                <p className="field"><label>Course average<input value={attributes.course_average_score} onChange={(event) => updateAttribute('course_average_score', event.target.value)} /></label></p>
+              </div>
+              <button type="submit">Send application</button>
+            </form>
+          </div>
+          <div className="panel">
+            <h2>Presentation</h2>
+            <p>Shown to the employer: student DID, programme, institution, study year.</p>
+            <p>Kept private: name, student number, course average.</p>
+            <div className="actions">
+              <button type="button" onClick={loadCredential}>Load credential</button>
+              <button type="button" className="secondary" onClick={createPresentation} disabled={!credential}>Create presentation</button>
+            </div>
+            <div className="compare-grid">
+              {credential ? (
+                <div>
+                  <h3>Full credential held by the student</h3>
+                  <p>Using credential {credential.id}</p>
+                  <div className="field-list">
+                    {['id', 'programme_name', 'institution_name', 'study_year', 'holder_name', 'student_number', 'course_average_score'].map((key) => (
+                      <p key={key}>{key}: {String(credential.credential_json.credentialSubject[key] ?? '')}</p>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {presented ? (
+                <div>
+                  <h3>Presentation given to the employer</h3>
+                  <div className="field-list">
+                    {REVEALED.map((key) => <p key={key}>{key}: {String(presented[key] ?? '')}</p>)}
+                    {WITHHELD.map((key) => <p className="absent" key={key}>{key}: absent</p>)}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </div>
+                   {message && !/^Credential \d+ is ready\.$/.test(message) ? <p className="message">{message}</p> : null}
         </section>
       ) : (
         <form className="login-card" onSubmit={login}>
