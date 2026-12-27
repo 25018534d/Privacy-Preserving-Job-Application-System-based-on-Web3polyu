@@ -186,20 +186,16 @@ export default function Employer() {
     <PageShell title="Employer verifier">
       {user ? (
         <section>
-          <p className="signed-in">Signed in as <strong>{user.name}</strong></p>
-          <div className="panel">
-            <h2>Summer internship, Computing</h2>
-            <p>The posting needs the institution, the programme, and study year 2 or above.</p>
-            <p>To test a changed file, edit one revealed value, save the file, and press Check again. The proof should then be not valid.</p>
-            <p>It does not need the student name, student number, or course average.</p>
-            <p className="field">
-              <input type="file" accept="application/json,.json" onChange={(event) => readFile(event.target.files[0])} />
-            </p>
-            {fileName ? <p>File: {fileName}</p> : null}
-            <div className="actions">
-              <button type="button" onClick={checkPresentation} disabled={!proof}>Check</button>
-            </div>
-          </div>
+          <p>Signed in as <strong>{user.name}</strong></p>
+          <h2>Summer internship, Computing</h2>
+          <p>The posting needs the institution, the programme, and study year 2 or above.</p>
+          <p>To test a changed file, edit one revealed value, save the file, and press Check again. The proof should then be not valid.</p>
+          <p>It does not need the student name, student number, or course average.</p>
+          <p>
+            <input type="file" accept="application/json,.json" onChange={(event) => readFile(event.target.files[0])} />
+          </p>
+          {fileName ? <p>File: {fileName}</p> : null}
+          <p><button type="button" onClick={checkPresentation} disabled={!proof}>Check</button></p>
           {result ? (
             <div className="panel">
               <p className={result.valid ? 'result-banner result-ok' : 'result-banner result-bad'}>{result.valid ? 'Proof valid.' : 'Proof not valid.'}</p>
