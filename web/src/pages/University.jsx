@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BrowserProvider, Contract } from 'ethers'
+import PageShell from './PageShell.jsx'
 
 const API = 'http://127.0.0.1:5000/api'
 const CONTRACT = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
@@ -330,65 +331,72 @@ export default function University() {
   }
 
   return (
-    <main style={{ fontFamily: 'sans-serif', maxWidth: 720, margin: '40px auto' }}>
-      <h1>PolyU issuer</h1>
-      <p><a href="/student">Student page</a> · <a href="/employer">Employer page</a></p>
+    <PageShell title="PolyU issuer">
       {user ? (
         <section>
-          <p>Signed in as <strong>{user.name}</strong></p>
-          <h2>DID</h2>
-          <p>{ISSUER_DID}</p>
-          <p>
-            <button type="button" onClick={connectWallet}>Connect wallet</button>
-            {' '}
-            <button type="button" onClick={registerDid} disabled={!account || didInfo}>Register DID</button>
-            {' '}
-            <button type="button" onClick={openRevocationList} disabled={!account}>Open revocation list</button>
-          </p>
-          {account ? <p>Connected account: {account}</p> : null}
-          {didInfo ? <p>Registered by: {didInfo.address}</p> : null}
-          <h2>Template</h2>
-          <p><button type="button" onClick={loadTemplates}>Check saved template</button></p>
-          {templates.map((row) => <p key={row.id}>Template {row.id}: {row.name}</p>)}
-          <h2>Applications</h2>
-          <p><button type="button" onClick={checkApplications}>Check applications</button></p>
-          {applications.map((row) => (
-            <p key={row.id}>
-              Application {row.id}: {row.status} for {row.holder_id}
-              {row.status === 'waited' ? (
-                <>
-                  {' '}
-                  <button type="button" onClick={() => issue(row)} disabled={issuingId === row.id}>Issue</button>
-                  {' '}
-                  <button type="button" onClick={() => reject(row)}>Reject</button>
-                </>
-              ) : null}
-              {row.status === 'completed' ? (
-                <>
-                  {' '}
-                  <button type="button" onClick={() => revokeApplication(row)}>Revoke</button>
-                </>
-              ) : null}
-            </p>
-          ))}
-          {message ? <p>{message}</p> : null}
+          <p className="signed-in">Signed in as <strong>{user.name}</strong></p>
+          <div className="panel">
+            <h2>DID</h2>
+            <p className="did-value">{ISSUER_DID}</p>
+            <div className="actions">
+              <button type="button" onClick={connectWallet}>Connect wallet</button>
+              <button type="button" onClick={registerDid} disabled={!account || didInfo}>Register DID</button>
+              <button type="button" className="secondary" onClick={openRevocationList} disabled={!account}>Open revocation list</button>
+            </div>
+            {account ? <p className="account-line">Connected account: {account}</p> : null}
+            {didInfo ? <p className="account-line">Registered by: {didInfo.address}</p> : null}
+          </div>
+          <div className="panel">
+            <h2>Template</h2>
+            <div className="actions">
+              <button type="button" className="secondary" onClick={loadTemplates}>Check saved template</button>
+            </div>
+            {templates.map((row) => <p key={row.id}>Template {row.id}: {row.name}</p>)}
+          </div>
+          <div className="panel">
+            <h2>Applications</h2>
+            <div className="actions">
+              <button type="button" className="secondary" onClick={checkApplications}>Check applications</button>
+            </div>
+            <div className="application-list">
+              {applications.map((row) => (
+                <div className="application-row" key={row.id}>
+                  <p>
+                    Application {row.id}: <span className={`status status-${row.status}`}>{row.status}</span> for {row.holder_id}
+                  </p>
+                  <div className="actions">
+                    {row.status === 'waited' ? (
+                      <>
+                        <button type="button" onClick={() => issue(row)} disabled={issuingId === row.id}>Issue</button>
+                        <button type="button" className="secondary" onClick={() => reject(row)}>Reject</button>
+                      </>
+                    ) : null}
+                    {row.status === 'completed' ? (
+                      <button type="button" className="secondary" onClick={() => revokeApplication(row)}>Revoke</button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          {message ? <p className="message">{message}</p> : null}
         </section>
       ) : (
-        <form onSubmit={login}>
-          <p>
-            <label>Account<br />
+        <form className="login-card" onSubmit={login}>
+          <p className="field">
+            <label>Account
               <input value={username} onChange={(event) => setUsername(event.target.value)} />
             </label>
           </p>
-          <p>
-            <label>Password<br />
+          <p className="field">
+            <label>Password
               <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
             </label>
           </p>
           <button type="submit">Log in</button>
-          {message ? <p>{message}</p> : null}
+          {message ? <p className="message">{message}</p> : null}
         </form>
       )}
-    </main>
+    </PageShell>
   )
 }

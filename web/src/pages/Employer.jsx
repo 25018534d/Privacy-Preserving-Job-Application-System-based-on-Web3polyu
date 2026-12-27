@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BrowserProvider, Contract } from 'ethers'
+import PageShell from './PageShell.jsx'
 
 const API = 'http://127.0.0.1:5000/api'
 const CONTRACT = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
@@ -182,57 +183,62 @@ export default function Employer() {
   }
 
   return (
-    <main style={{ fontFamily: 'sans-serif', maxWidth: 720, margin: '40px auto' }}>
-      <h1>Employer verifier</h1>
-      <p><a href="/university">University page</a> · <a href="/student">Student page</a></p>
+    <PageShell title="Employer verifier">
       {user ? (
         <section>
-          <p>Signed in as <strong>{user.name}</strong></p>
-          <h2>Summer internship, Computing</h2>
-          <p>The posting needs the institution, the programme, and study year 2 or above.</p>
-          <p>To test a changed file, edit one revealed value, save the file, and press Check again. The proof should then be not valid.</p>
-          <p>It does not need the student name, student number, or course average.</p>
-          <p>
-            <input type="file" accept="application/json,.json" onChange={(event) => readFile(event.target.files[0])} />
-          </p>
-          {fileName ? <p>File: {fileName}</p> : null}
-          <p><button type="button" onClick={checkPresentation} disabled={!proof}>Check</button></p>
+          <p className="signed-in">Signed in as <strong>{user.name}</strong></p>
+          <div className="panel">
+            <h2>Summer internship, Computing</h2>
+            <p>The posting needs the institution, the programme, and study year 2 or above.</p>
+            <p>To test a changed file, edit one revealed value, save the file, and press Check again. The proof should then be not valid.</p>
+            <p>It does not need the student name, student number, or course average.</p>
+            <p className="field">
+              <input type="file" accept="application/json,.json" onChange={(event) => readFile(event.target.files[0])} />
+            </p>
+            {fileName ? <p>File: {fileName}</p> : null}
+            <div className="actions">
+              <button type="button" onClick={checkPresentation} disabled={!proof}>Check</button>
+            </div>
+          </div>
           {result ? (
-            <div>
-              <p>{result.valid ? 'Proof valid.' : 'Proof not valid.'}</p>
+            <div className="panel">
+              <p className={result.valid ? 'result-banner result-ok' : 'result-banner result-bad'}>{result.valid ? 'Proof valid.' : 'Proof not valid.'}</p>
               <p>{result.revocation}</p>
               {result.valid ? <p>{result.yearOk ? `Study year ${result.subject.study_year} meets the posting rule.` : 'Study year does not meet the posting rule.'}</p> : null}
               <h2>Revealed fields</h2>
-              <p>Student DID: {result.subject.id}</p>
-              <p>Programme: {result.subject.programme_name}</p>
-              <p>Institution: {result.subject.institution_name}</p>
-              <p>Study year: {result.subject.study_year}</p>
+              <div className="field-list">
+                <p>Student DID: {result.subject.id}</p>
+                <p>Programme: {result.subject.programme_name}</p>
+                <p>Institution: {result.subject.institution_name}</p>
+                <p>Study year: {result.subject.study_year}</p>
+              </div>
               <h2>Private fields</h2>
               {result.hiddenPresent.length === 0
                 ? <p>Name, student number, and course average are absent.</p>
                 : <p>The file still contains: {result.hiddenPresent.join(', ')}</p>}
             </div>
           ) : null}
-          {message ? <p>{message}</p> : null}
+          {message && message !== 'Proof valid.' && message !== 'Proof not valid.' && message !== 'This credential has been revoked.' ? <p className="message">{message}</p> : null}
         </section>
       ) : (
-        <form onSubmit={login}>
-          <p>
-            <label>Account<br />
+        <form className="login-card" onSubmit={login}>
+          <p className="field">
+            <label>Account
               <input value={username} onChange={(event) => setUsername(event.target.value)} />
             </label>
           </p>
-          <p>
-            <label>Password<br />
+          <p className="field">
+            <label>Password
               <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
             </label>
           </p>
-          <button type="submit">Log in</button>
-          {' '}
-          <button type="button" onClick={createAccount}>Create employer account</button>
-          {message ? <p>{message}</p> : null}
+          <div className="actions">
+            <button type="submit">Log in</button>
+            <button type="button" className="secondary" onClick={createAccount}>Create employer account</button>
+          </div>
+          {message ? <p className="message">{message}</p> : null}
         </form>
       )}
-    </main>
+    </PageShell>
   )
 }
