@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BrowserProvider, Contract } from 'ethers'
+import PageShell from './PageShell.jsx'
 
 const API = 'http://127.0.0.1:5000/api'
 const CONTRACT = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
@@ -374,21 +375,21 @@ export default function University() {
           {message ? <p>{message}</p> : null}
         </section>
       ) : (
-        <form onSubmit={login}>
-          <p>
-            <label>Account<br />
+        <form className="login-card" onSubmit={login}>
+          <p className="field">
+            <label>Account
               <input value={username} onChange={(event) => setUsername(event.target.value)} />
             </label>
           </p>
-          <p>
-            <label>Password<br />
+          <p className="field">
+            <label>Password
               <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
             </label>
           </p>
           <button type="submit">Log in</button>
-          {message ? <p>{message}</p> : null}
+          {message ? <p className="message">{message}</p> : null}
         </form>
       )}
-    </main>
+    </PageShell>
   )
 }
